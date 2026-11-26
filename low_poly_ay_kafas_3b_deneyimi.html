@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Low-Poly Ayı Kafası | Etkileşimli 3B Model</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- Three.js & OrbitControls (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #c91616;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1, .brand-font {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        /* Özel Slider Stili */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 999px;
+        }
+        /* Cam efekti (Glassmorphism) */
+        .glass-panel {
+            background: rgba(20, 10, 10, 0.45);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+        }
+        .mode-btn.active {
+            background-color: #ffffff;
+            color: #b91c1c;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+        /* Hoş Geldiniz Balonu Animasyonu */
+        @keyframes welcomePop {
+            0% { transform: translate(-50%, -40%) scale(0.75); opacity: 0; }
+            20% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+            35% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            85% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -65%) scale(0.95); opacity: 0; }
+        }
+        .welcome-animate {
+            animation: welcomePop 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-white antialiased">
+
+    <!-- 3B WebGL Sahne Alanı -->
+    <div id="canvas-container"></div>
+
+    <!-- 3B Model Tıklama Karşılama Balonu -->
+    <div id="welcome-popup" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none opacity-0">
+        <div class="glass-panel px-7 py-4 rounded-3xl border-2 border-white/40 shadow-2xl flex items-center gap-3.5 bg-red-950/75">
+            <span class="relative flex h-3.5 w-3.5 shrink-0">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-white"></span>
+            </span>
+            <div>
+                <p class="brand-font text-xl sm:text-2xl font-bold tracking-wide text-white drop-shadow">
+                    Hoş Geldiniz!
+                </p>
+                <p class="text-[11px] sm:text-xs text-white/80">
+                    Low-Poly 3B Ayı Deneyimi
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Üst Sol Başlık ve Açıklama -->
+    <header class="fixed top-4 left-4 sm:top-6 sm:left-6 z-10 pointer-events-none max-w-xs sm:max-w-md">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/25 backdrop-blur-md border border-white/15 text-xs font-medium tracking-wider uppercase mb-2">
+            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+            <span>Geometrik 3B Maske</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-bold tracking-tight drop-shadow-md">
+            LOW-POLY AYI
+        </h1>
+        <p class="text-xs sm:text-sm text-white/85 mt-1.5 leading-relaxed drop-shadow">
+            Simetrik üçgen yüzeylerden oluşturulan stilize 3B ayı kafası modeli. Fare veya dokunmatik ekran ile 360° döndürebilir, <strong>üzerine tıklayarak</strong> etkileşime geçebilir ve 3B baskı için indirebilirsiniz.
+        </p>
+    </header>
+
+    <!-- Bildirim Mesaj Kutusu (Alert yerine) -->
+    <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-3">
+        <div class="bg-white text-red-900 px-4 py-2.5 rounded-full shadow-2xl font-medium text-xs sm:text-sm flex items-center gap-2 border border-red-200">
+            <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+            </svg>
+            <span id="toast-message">Model .STL olarak indirildi!</span>
+        </div>
+    </div>
+
+    <!-- Mobil Kontrol Paneli Aç/Kapa Butonu -->
+    <button id="toggle-panel-btn" class="sm:hidden fixed bottom-4 right-4 z-20 glass-panel p-3.5 rounded-2xl text-white flex items-center gap-2 text-xs font-medium active:scale-95 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+        </svg>
+        <span>Ayarlar</span>
+    </button>
+
+    <!-- Sağ / Alt Minimalist Kontrol Paneli -->
+    <aside id="control-panel" class="fixed bottom-16 right-4 left-4 sm:left-auto sm:bottom-6 sm:right-6 sm:w-80 z-10 glass-panel rounded-3xl p-4 sm:p-5 transition-all duration-300">
+        
+        <!-- Görünüm Modları -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-white/80">Görünüm Modu</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 bg-black/25 p-1.5 rounded-2xl">
+                <button data-mode="classic" class="mode-btn active py-2 px-2.5 rounded-xl text-xs transition-all duration-200 text-center">
+                    Kırmızı-Beyaz
+                </button>
+                <button data-mode="solid" class="mode-btn py-2 px-2.5 rounded-xl text-xs text-white/85 hover:text-white transition-all duration-200 text-center">
+                    Katı + Çizgi
+                </button>
+                <button data-mode="wireframe" class="mode-btn py-2 px-2.5 rounded-xl text-xs text-white/85 hover:text-white transition-all duration-200 text-center">
+                    Saf Tel Kafes
+                </button>
+                <button data-mode="neon" class="mode-btn py-2 px-2.5 rounded-xl text-xs text-white/85 hover:text-white transition-all duration-200 text-center">
+                    Neon Parlama
+                </button>
+            </div>
+        </div>
+
+        <!-- Derinlik / Kabartma Ayarı -->
+        <div class="mb-4">
+            <div class="flex items-center justify-between mb-1.5">
+                <label for="depth-slider" class="text-xs font-semibold uppercase tracking-wider text-white/80">
+                    Derinlik / Kabartma
+                </label>
+                <span id="depth-value" class="text-xs font-mono bg-white/15 px-2 py-0.5 rounded-md">1.0x</span>
+            </div>
+            <input id="depth-slider" type="range" min="0.25" max="2.2" step="0.05" value="1.0" class="w-full">
+        </div>
+
+        <!-- Otomatik Dönüş & Sıfırlama -->
+        <div class="flex items-center justify-between gap-2 mb-4 pt-1 border-t border-white/10">
+            <button id="autorotate-btn" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 transition text-xs font-medium">
+                <span id="autorotate-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="autorotate-text">Otomatik Dönüş: Açık</span>
+            </button>
+            <button id="reset-cam-btn" title="Kamerayı Sıfırla" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition text-white/90 hover:text-white">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- .STL İndirme Butonu -->
+        <button id="download-stl-btn" class="w-full py-3 px-4 rounded-2xl bg-white text-red-700 hover:bg-red-50 active:scale-[0.98] transition-all font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+            </svg>
+            <span>3B Modeli İndir (.STL)</span>
+        </button>
+
+    </aside>
+
+    <!-- Alt Sol İpucu -->
+    <div class="hidden sm:flex fixed bottom-6 left-6 z-10 items-center gap-4 text-xs text-white/70 pointer-events-none">
+        <span class="flex items-center gap-1.5">
+            <kbd class="px-2 py-0.5 rounded bg-black/25 border border-white/15 font-sans">Sol Tık / Dokun</kbd> Döndür
+        </span>
+        <span class="flex items-center gap-1.5">
+            <kbd class="px-2 py-0.5 rounded bg-black/25 border border-white/15 font-sans">Tekerlek / Kıstır</kbd> Yakınlaş
+        </span>
+    </div>
+
+    <script>
+        /**
+         * LOW-POLY AYI KAFASI 3B MODELLEME VE SAHNE YÖNETİMİ
+         * Görseldeki simetrik, keskin üçgen hatlı ayı maskesi geometrisini
+         * X=0 düzlemine göre tam simetrik köşe noktaları (vertices) ve üçgen yüzeylerle inşa eder.
+         */
+
+        let scene, camera, renderer, controls;
+        let bearGroup, solidMesh, wireframeLines, eyeSocketsMesh, noseTipMesh, backCapMesh;
+        let ambientLight, dirLight1, dirLight2, rimLight;
+        let autoRotate = true;
+        let currentMode = 'classic';
+        let currentDepth = 1.0;
+
+        // Raycasting ve Tıklama / Sürükleme Ayrımı Değişkenleri
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+        let pointerDownTime = 0;
+        let pulseTimer = 0;
+
+        // Toast bildirim gösterici
+        function showToast(msg) {
+            const toastBox = document.getElementById('toast-box');
+            const toastMessage = document.getElementById('toast-message');
+            if (!toastBox || !toastMessage) return;
+            toastMessage.textContent = msg;
+            toastBox.classList.remove('opacity-0', '-translate-y-3');
+            toastBox.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toastBox.classList.remove('opacity-100', 'translate-y-0');
+                toastBox.classList.add('opacity-0', '-translate-y-3');
+            }, 2600);
+        }
+
+        /**
+         * Simetrik Low-Poly 3B Ayı Kafası Geometrisini Oluşturur
+         */
+        function buildBearHeadGeometry() {
+            // Sağ yarı (X >= 0) için temel köşe noktaları (x, y, z)
+            const halfVertices = {
+                // Merkez (X = 0)
+                foreheadTop:   [0.0,  2.15, 0.35],
+                foreheadMid:   [0.0,  1.25, 0.72],
+                browCenter:    [0.0,  0.55, 0.88],
+                noseBridge:    [0.0, -0.05, 1.12],
+                noseTipTop:    [0.0, -0.42, 1.32],
+                noseTipBot:    [0.0, -0.78, 1.18],
+                mouthCenter:   [0.0, -1.25, 0.92],
+                chinTip:       [0.0, -1.92, 0.62],
+                backCenter:    [0.0,  0.10, -0.45],
+
+                // Sağ Taraf (X > 0)
+                crownSide:     [1.15, 2.02, 0.25],
+                earBaseIn:     [1.32, 1.95, 0.15],
+                earTipOut:     [2.35, 2.68, -0.05],
+                earMidOuter:   [2.52, 1.85, -0.12],
+                earBaseOut:    [1.92, 1.25, 0.05],
+
+                temple:        [1.75, 1.05, 0.38],
+                browOuter:     [1.22, 0.78, 0.72],
+                eyeInner:      [0.48, 0.42, 0.76],
+                eyeTop:        [0.88, 0.56, 0.68],
+                eyeOuter:      [1.26, 0.32, 0.58],
+                eyeBot:        [0.82, 0.14, 0.72],
+
+                cheekUpper:    [2.32, 0.52, 0.18],
+                cheekWide:     [2.68, -0.25, 0.02],
+                cheekLower:    [2.12, -1.05, 0.15],
+
+                snoutSideTop:  [0.52, -0.35, 1.08],
+                snoutSideMid:  [0.72, -0.82, 0.96],
+                jawSide:       [1.25, -1.52, 0.42],
+                backSide:      [1.85,  0.05, -0.45]
+            };
+
+            const mainTris = [];
+            const eyeTris = [];
+            const noseTris = [];
+
+            // Simetrik üçgen ekleme yardımcısı (Sağ + Sol ayna görüntüsü)
+            function addSymTri(targetArray, a, b, c) {
+                const pA = halfVertices[a];
+                const pB = halfVertices[b];
+                const pC = halfVertices[c];
+
+                // Sağ taraf (normal dışa dönük)
+                targetArray.push(...pA, ...pB, ...pC);
+
+                // Sol taraf (X ters çevrilir, sarım yönü korunur)
+                targetArray.push(
+                    -pA[0], pA[1], pA[2],
+                    -pC[0], pC[1], pC[2],
+                    -pB[0], pB[1], pB[2]
+                );
+            }
+
+            // Alın & Taç
+            addSymTri(mainTris, 'foreheadTop', 'foreheadMid', 'crownSide');
+            addSymTri(mainTris, 'crownSide', 'foreheadMid', 'browOuter');
+            addSymTri(mainTris, 'foreheadMid', 'browCenter', 'browOuter');
+            addSymTri(mainTris, 'crownSide', 'browOuter', 'temple');
+
+            // Kulaklar
+            addSymTri(mainTris, 'crownSide', 'temple', 'earBaseIn');
+            addSymTri(mainTris, 'earBaseIn', 'earBaseOut', 'earTipOut');
+            addSymTri(mainTris, 'earTipOut', 'earBaseOut', 'earMidOuter');
+            addSymTri(mainTris, 'earBaseIn', 'temple', 'earBaseOut');
+
+            // Göz Çevresi & Kaş
+            addSymTri(mainTris, 'browCenter', 'eyeInner', 'browOuter');
+            addSymTri(mainTris, 'browOuter', 'eyeInner', 'eyeTop');
+            addSymTri(mainTris, 'browOuter', 'eyeTop', 'eyeOuter');
+            addSymTri(mainTris, 'browOuter', 'eyeOuter', 'temple');
+
+            // Göz Çukurları (Koyu kontrast)
+            addSymTri(eyeTris, 'eyeInner', 'eyeBot', 'eyeTop');
+            addSymTri(eyeTris, 'eyeTop', 'eyeBot', 'eyeOuter');
+
+            // Yanaklar & Şakak
+            addSymTri(mainTris, 'temple', 'eyeOuter', 'cheekUpper');
+            addSymTri(mainTris, 'temple', 'cheekUpper', 'earBaseOut');
+            addSymTri(mainTris, 'eyeOuter', 'cheekWide', 'cheekUpper');
+            addSymTri(mainTris, 'eyeOuter', 'eyeBot', 'cheekWide');
+            addSymTri(mainTris, 'eyeBot', 'snoutSideMid', 'cheekWide');
+            addSymTri(mainTris, 'cheekWide', 'snoutSideMid', 'cheekLower');
+
+            // Burun Köprüsü & Burun Ucu
+            addSymTri(mainTris, 'browCenter', 'noseBridge', 'eyeInner');
+            addSymTri(mainTris, 'eyeInner', 'noseBridge', 'snoutSideTop');
+            addSymTri(mainTris, 'eyeInner', 'snoutSideTop', 'eyeBot');
+            addSymTri(mainTris, 'eyeBot', 'snoutSideTop', 'snoutSideMid');
+            addSymTri(mainTris, 'noseBridge', 'noseTipTop', 'snoutSideTop');
+
+            // Burun Ucu (Koyu kontrast)
+            addSymTri(noseTris, 'noseTipTop', 'noseTipBot', 'snoutSideTop');
+            addSymTri(noseTris, 'snoutSideTop', 'noseTipBot', 'snoutSideMid');
+
+            // Ağız & Çene
+            addSymTri(mainTris, 'noseTipBot', 'mouthCenter', 'snoutSideMid');
+            addSymTri(mainTris, 'snoutSideMid', 'mouthCenter', 'jawSide');
+            addSymTri(mainTris, 'snoutSideMid', 'jawSide', 'cheekLower');
+            addSymTri(mainTris, 'mouthCenter', 'chinTip', 'jawSide');
+
+            // Arka Kapak (3B Baskı için kapalı hacim)
+            addSymTri(mainTris, 'foreheadTop', 'crownSide', 'backCenter');
+            addSymTri(mainTris, 'crownSide', 'earBaseOut', 'backSide');
+            addSymTri(mainTris, 'crownSide', 'backSide', 'backCenter');
+            addSymTri(mainTris, 'earBaseOut', 'cheekUpper', 'backSide');
+            addSymTri(mainTris, 'cheekUpper', 'cheekWide', 'backSide');
+            addSymTri(mainTris, 'cheekWide', 'cheekLower', 'backSide');
+            addSymTri(mainTris, 'cheekLower', 'jawSide', 'backSide');
+            addSymTri(mainTris, 'jawSide', 'chinTip', 'backCenter');
+            addSymTri(mainTris, 'jawSide', 'backCenter', 'backSide');
+
+            const buildGeo = (arr) => {
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+                geo.computeVertexNormals();
+                return geo;
+            };
+
+            // Tüm üçgenleri STL dışa aktarımı için birleştir
+            const allTris = [...mainTris, ...eyeTris, ...noseTris];
+
+            return {
+                fullGeo: buildGeo(allTris),
+                mainGeo: buildGeo(mainTris),
+                eyeGeo: buildGeo(eyeTris),
+                noseGeo: buildGeo(noseTris)
+            };
+        }
+
+        /**
+         * Görünüm Modunu (Kırmızı-Beyaz, Katı+Çizgi, Saf Tel Kafes, Neon) Uygular
+         */
+        function applyVisualMode(mode) {
+            currentMode = mode;
+            if (!solidMesh || !wireframeLines) return;
+
+            if (mode === 'classic') {
+                document.body.style.backgroundColor = '#c91616';
+                scene.background = new THREE.Color('#c91616');
+                solidMesh.visible = true;
+                solidMesh.material.color.set('#b91c1c');
+                solidMesh.material.emissive.set('#2a0404');
+                solidMesh.material.roughness = 0.55;
+                eyeSocketsMesh.visible = true;
+                eyeSocketsMesh.material.color.set('#450a0a');
+                noseTipMesh.visible = true;
+                noseTipMesh.material.color.set('#450a0a');
+                wireframeLines.visible = true;
+                wireframeLines.material.color.set('#ffffff');
+                wireframeLines.material.opacity = 0.92;
+            } else if (mode === 'solid') {
+                document.body.style.backgroundColor = '#18181b';
+                scene.background = new THREE.Color('#18181b');
+                solidMesh.visible = true;
+                solidMesh.material.color.set('#f4f4f5');
+                solidMesh.material.emissive.set('#000000');
+                solidMesh.material.roughness = 0.35;
+                eyeSocketsMesh.visible = true;
+                eyeSocketsMesh.material.color.set('#18181b');
+                noseTipMesh.visible = true;
+                noseTipMesh.material.color.set('#27272a');
+                wireframeLines.visible = true;
+                wireframeLines.material.color.set('#ef4444');
+                wireframeLines.material.opacity = 0.65;
+            } else if (mode === 'wireframe') {
+                document.body.style.backgroundColor = '#7f1d1d';
+                scene.background = new THREE.Color('#7f1d1d');
+                // Raycast'in çalışmaya devam etmesi için opacity=0 ile sahnede tut
+                solidMesh.visible = true;
+                solidMesh.material.transparent = true;
+                solidMesh.material.opacity = 0.04;
+                eyeSocketsMesh.visible = false;
+                noseTipMesh.visible = false;
+                wireframeLines.visible = true;
+                wireframeLines.material.color.set('#ffffff');
+                wireframeLines.material.opacity = 1.0;
+            } else if (mode === 'neon') {
+                document.body.style.backgroundColor = '#09090b';
+                scene.background = new THREE.Color('#09090b');
+                solidMesh.visible = true;
+                solidMesh.material.transparent = false;
+                solidMesh.material.opacity = 1.0;
+                solidMesh.material.color.set('#18181b');
+                solidMesh.material.emissive.set('#450a0a');
+                eyeSocketsMesh.visible = true;
+                eyeSocketsMesh.material.color.set('#ef4444');
+                noseTipMesh.visible = true;
+                noseTipMesh.material.color.set('#ef4444');
+                wireframeLines.visible = true;
+                wireframeLines.material.color.set('#ff3b3b');
+                wireframeLines.material.opacity = 1.0;
+            }
+
+            if (mode !== 'wireframe') {
+                solidMesh.material.transparent = false;
+                solidMesh.material.opacity = 1.0;
+            }
+        }
+
+        /**
+         * Three.js Sahne, Kamera, Işıklar ve 3B Modeli Başlatır
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#c91616');
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 0.2, 8.8);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Işıklandırma
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight1.position.set(5, 8, 7);
+            scene.add(dirLight1);
+
+            dirLight2 = new THREE.DirectionalLight(0xffcccc, 0.45);
+            dirLight2.position.set(-6, -4, 5);
+            scene.add(dirLight2);
+
+            rimLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            rimLight.position.set(0, 5, -8);
+            scene.add(rimLight);
+
+            // 3B Model Grubu
+            bearGroup = new THREE.Group();
+            const geos = buildBearHeadGeometry();
+
+            const mainMat = new THREE.MeshStandardMaterial({
+                color: '#b91c1c',
+                emissive: '#2a0404',
+                roughness: 0.55,
+                metalness: 0.1,
+                flatShading: true,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1
+            });
+
+            const darkMat = new THREE.MeshStandardMaterial({
+                color: '#450a0a',
+                roughness: 0.6,
+                flatShading: true,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1
+            });
+
+            // Tam geometriyi taşıyan ana mesh (STL dışa aktarımı ve raycast için)
+            solidMesh = new THREE.Mesh(geos.fullGeo, mainMat);
+            bearGroup.add(solidMesh);
+
+            // Göz ve Burun vurgu yüzeyleri
+            eyeSocketsMesh = new THREE.Mesh(geos.eyeGeo, darkMat);
+            eyeSocketsMesh.position.z = 0.004;
+            bearGroup.add(eyeSocketsMesh);
+
+            noseTipMesh = new THREE.Mesh(geos.noseGeo, darkMat.clone());
+            noseTipMesh.position.z = 0.004;
+            bearGroup.add(noseTipMesh);
+
+            // Keskin Beyaz Poligon Çizgileri
+            const edgesGeo = new THREE.EdgesGeometry(geos.fullGeo, 1);
+            const lineMat = new THREE.LineBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.92
+            });
+            wireframeLines = new THREE.LineSegments(edgesGeo, lineMat);
+            bearGroup.add(wireframeLines);
+
+            scene.add(bearGroup);
+
+            // OrbitControls (Fare & Dokunmatik Etkileşim)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.enablePan = false;
+            controls.minDistance = 4.2;
+            controls.maxDistance = 16;
+
+            applyVisualMode('classic');
+
+            // Olay Dinleyicileri
+            window.addEventListener('resize', onWindowResize);
+            setupModelInteraction();
+            setupUIEvents();
+        }
+
+        /**
+         * 3B Ayı Kafası modeline tıklamayı (Raycasting) algılar, sürükleme ile ayırır,
+         * ekranda "Hoş Geldiniz!" animasyonu gösterir ve Türkçe sesli okuma yapar.
+         */
+        function setupModelInteraction() {
+            const domElem = renderer.domElement;
+
+            // İmleç modelin üzerindeyken pointer (el) işareti göster
+            domElem.addEventListener('pointermove', (event) => {
+                if (!bearGroup) return;
+                const rect = domElem.getBoundingClientRect();
+                pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+                raycaster.setFromCamera(pointer, camera);
+                const intersects = raycaster.intersectObjects([solidMesh, eyeSocketsMesh, noseTipMesh], false);
+                domElem.style.cursor = intersects.length > 0 ? 'pointer' : 'grab';
+            });
+
+            // Basılma başlangıç noktasını kaydet
+            domElem.addEventListener('pointerdown', (event) => {
+                pointerDownPos = { x: event.clientX, y: event.clientY };
+                pointerDownTime = performance.now();
+            });
+
+            // Bırakıldığında hareket mesafesi çok küçükse (tıklama ise) modeli kontrol et
+            domElem.addEventListener('pointerup', (event) => {
+                const dx = event.clientX - pointerDownPos.x;
+                const dy = event.clientY - pointerDownPos.y;
+                const distance = Math.hypot(dx, dy);
+                const duration = performance.now() - pointerDownTime;
+
+                // 6 pikselden az hareket edildiyse ve 400ms'den kısa sürdüyse bu bir tıklamadır (döndürme sürüklemesi değil)
+                if (distance < 6 && duration < 400 && bearGroup) {
+                    const rect = domElem.getBoundingClientRect();
+                    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+                    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+                    raycaster.setFromCamera(pointer, camera);
+                    // Saf tel kafes modunda solidMesh invisible olsa bile raycast çalışması için meshes dizisini kontrol et
+                    const intersects = raycaster.intersectObjects([solidMesh, eyeSocketsMesh, noseTipMesh], false);
+
+                    if (intersects.length > 0) {
+                        triggerBearWelcome();
+                    }
+                }
+            });
+        }
+
+        /**
+         * Görsel "Hoş Geldiniz!" balonunu tetikler, modeli hafifçe zıplatır ve Türkçe seslendirir
+         */
+        function triggerBearWelcome() {
+            // 1. Görsel Karşılama Balonu Animasyonu
+            const popup = document.getElementById('welcome-popup');
+            popup.classList.remove('welcome-animate');
+            void popup.offsetWidth; // Reflow tetikleyerek animasyonu sıfırla
+            popup.classList.add('welcome-animate');
+
+            // 2. 3B Modelde Kısa Nabız / Zıplama Animasyonu Başlat
+            pulseTimer = 1.0;
+
+            // 3. Web Speech API ile Türkçe "Hoş geldiniz" Seslendirmesi
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel(); // Önceki konuşma varsa durdur
+                    const utterance = new SpeechSynthesisUtterance('Hoş geldiniz');
+                    utterance.lang = 'tr-TR';
+                    utterance.rate = 0.98;
+                    utterance.pitch = 0.95;
+
+                    // Mevcut Türkçe ses paketlerinden birini seç
+                    const voices = window.speechSynthesis.getVoices();
+                    const trVoice = voices.find(v => v.lang.toLowerCase().includes('tr'));
+                    if (trVoice) {
+                        utterance.voice = trVoice;
+                    }
+
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch (e) {
+                console.warn('Ses sentezi desteklenmiyor veya engellendi:', e);
+            }
+        }
+
+        /**
+         * Sahnedeki 3B ayı kafası geometrisini ölçeklendirilmiş olarak ASCII .STL formatında dışa aktarır
+         */
+        function exportToSTL() {
+            try {
+                // Güncel derinlik ölçeğini (Z ekseni) uygula ve 3B baskı için uygun milimetre boyutuna ölçekle (~80mm genişlik)
+                const scaleXY = 15.0; // ~82.5 mm genişlik
+                const scaleZ = 15.0 * currentDepth;
+
+                const posAttr = solidMesh.geometry.attributes.position;
+                const vertexCount = posAttr.count;
+
+                let stlLines = ['solid LowPoly_Ayi_Kafasi'];
+
+                const pA = new THREE.Vector3();
+                const pB = new THREE.Vector3();
+                const pC = new THREE.Vector3();
+                const cb = new THREE.Vector3();
+                const ab = new THREE.Vector3();
+
+                for (let i = 0; i < vertexCount; i += 3) {
+                    pA.fromBufferAttribute(posAttr, i);
+                    pB.fromBufferAttribute(posAttr, i + 1);
+                    pC.fromBufferAttribute(posAttr, i + 2);
+
+                    // Ölçekleme uygula
+                    pA.set(pA.x * scaleXY, pA.y * scaleXY, pA.z * scaleZ);
+                    pB.set(pB.x * scaleXY, pB.y * scaleXY, pB.z * scaleZ);
+                    pC.set(pC.x * scaleXY, pC.y * scaleXY, pC.z * scaleZ);
+
+                    // Yüzey normal vektörünü hesapla
+                    cb.subVectors(pC, pB);
+                    ab.subVectors(pA, pB);
+                    cb.cross(ab).normalize();
+
+                    stlLines.push(`  facet normal ${cb.x.toFixed(6)} ${cb.y.toFixed(6)} ${cb.z.toFixed(6)}`);
+                    stlLines.push('    outer loop');
+                    stlLines.push(`      vertex ${pA.x.toFixed(4)} ${pA.y.toFixed(4)} ${pA.z.toFixed(4)}`);
+                    stlLines.push(`      vertex ${pB.x.toFixed(4)} ${pB.y.toFixed(4)} ${pB.z.toFixed(4)}`);
+                    stlLines.push(`      vertex ${pC.x.toFixed(4)} ${pC.y.toFixed(4)} ${pC.z.toFixed(4)}`);
+                    stlLines.push('    endloop');
+                    stlLines.push('  endfacet');
+                }
+
+                stlLines.push('endsolid LowPoly_Ayi_Kafasi');
+
+                const stlContent = stlLines.join('\n');
+                const blob = new Blob([stlContent], { type: 'application/sla' });
+                const url = URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `low-poly-ayi-kafasi-${currentDepth.toFixed(1)}x.stl`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+
+                showToast('3B model (.STL) başarıyla indirildi!');
+            } catch (err) {
+                console.error('STL dışa aktarma hatası:', err);
+                showToast('Dosya oluşturulurken bir hata oluştu.');
+            }
+        }
+
+        /**
+         * Arayüz butonları ve slider etkileşimlerini bağlar
+         */
+        function setupUIEvents() {
+            // Görünüm modu butonları
+            const modeBtns = document.querySelectorAll('.mode-btn');
+            modeBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    modeBtns.forEach(b => {
+                        b.classList.remove('active');
+                        b.classList.add('text-white/85');
+                    });
+                    btn.classList.add('active');
+                    btn.classList.remove('text-white/85');
+                    applyVisualMode(btn.dataset.mode);
+                });
+            });
+
+            // Derinlik Slider
+            const depthSlider = document.getElementById('depth-slider');
+            const depthValue = document.getElementById('depth-value');
+            depthSlider.addEventListener('input', (e) => {
+                currentDepth = parseFloat(e.target.value);
+                depthValue.textContent = currentDepth.toFixed(2) + 'x';
+                if (bearGroup) {
+                    bearGroup.scale.z = currentDepth;
+                }
+            });
+
+            // Otomatik Dönüş Aç/Kapa
+            const autoRotateBtn = document.getElementById('autorotate-btn');
+            const autoRotateDot = document.getElementById('autorotate-dot');
+            const autoRotateText = document.getElementById('autorotate-text');
+
+            autoRotateBtn.addEventListener('click', () => {
+                autoRotate = !autoRotate;
+                if (autoRotate) {
+                    autoRotateDot.classList.remove('bg-red-400');
+                    autoRotateDot.classList.add('bg-emerald-400');
+                    autoRotateText.textContent = 'Otomatik Dönüş: Açık';
+                } else {
+                    autoRotateDot.classList.remove('bg-emerald-400');
+                    autoRotateDot.classList.add('bg-red-400');
+                    autoRotateText.textContent = 'Otomatik Dönüş: Kapalı';
+                }
+            });
+
+            // Kamerayı Sıfırla
+            document.getElementById('reset-cam-btn').addEventListener('click', () => {
+                camera.position.set(0, 0.2, 8.8);
+                controls.target.set(0, 0, 0);
+                if (bearGroup) {
+                    bearGroup.rotation.set(0, 0, 0);
+                }
+                controls.update();
+            });
+
+            // .STL İndir Butonu
+            document.getElementById('download-stl-btn').addEventListener('click', exportToSTL);
+
+            // Mobil Ayarlar Paneli Aç/Kapa
+            const togglePanelBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            let panelOpen = true;
+
+            togglePanelBtn.addEventListener('click', () => {
+                panelOpen = !panelOpen;
+                if (panelOpen) {
+                    controlPanel.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+                } else {
+                    controlPanel.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+                }
+            });
+        }
+
+        /**
+         * Pencere boyutu değiştiğinde kamera ve renderer'ı günceller
+         */
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * Ana animasyon döngüsü
+         */
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const elapsedTime = clock.getElapsedTime();
+
+            if (bearGroup) {
+                // Hafif süzülme (floating) efekti
+                bearGroup.position.y = -0.25 + Math.sin(elapsedTime * 1.6) * 0.08;
+
+                // Tıklama anında kısa nabız / ölçek tepkisi
+                if (pulseTimer > 0) {
+                    pulseTimer = Math.max(0, pulseTimer - delta * 2.4);
+                    const bounce = 1 + Math.sin(pulseTimer * Math.PI) * 0.09;
+                    bearGroup.scale.set(bounce, bounce, currentDepth * bounce);
+                } else {
+                    bearGroup.scale.set(1, 1, currentDepth);
+                }
+
+                // Otomatik yumuşak salınım/dönüş
+                if (autoRotate) {
+                    bearGroup.rotation.y = Math.sin(elapsedTime * 0.65) * 0.42;
+                    bearGroup.rotation.x = Math.cos(elapsedTime * 0.45) * 0.08;
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Sayfa tamamen yüklendiğinde başlat
+        window.onload = function () {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices(); // Ses listesini önceden yükle
+            }
+            init();
+            animate();
+        };
+    </script>
+</body>
+</html>
